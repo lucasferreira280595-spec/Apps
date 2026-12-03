@@ -1,0 +1,2 @@
+# Etapa 3.2 — Design system
+Componentes Card, Button, Progress, Ring, Week, ThemeControl. Tema escuro padrão e claro opcional. Paleta semântica preservada. Dashboard React com dados ilustrativos, hidratação em memória e preferências de tema locais. A prévia GitHub Pages é HTML independente, com mais interações locais da versão anterior; ainda não é compilação deste React. A próxima etapa deve unificar a publicação com o build oficial. Sem integração de dados reais, autenticação ou pagamentos. Testar compilação e dispositivo após instalação das dependências.

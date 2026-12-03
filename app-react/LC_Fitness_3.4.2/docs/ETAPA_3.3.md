@@ -1,0 +1,2 @@
+# Etapa 3.3
+Catálogo de 89 seções internas e 14 módulos com seções; navegação por hash, voltar ao módulo, busca de módulos, 6 cores e 2 temas. Comunidade sem comentários. Avatares e FitCoins futuros. A Bíblia também prevê tema do sistema, ainda pendente. As rotas são estruturas, não serviços implementados. A prévia GitHub é HTML independente; a compilação React e a equivalência funcional ainda precisam ser verificadas. Não inserir dados reais de saúde na prévia pública.
