@@ -6,7 +6,6 @@ import './dashboard.css';
 
 const options=[
  ['treino','Treino de hoje',Dumbbell,'#/treinos',false],
- ['peso','Evolução corporal',Scale,'#/evolucao/0',false],
  ['passos','Passos',Footprints,'#/dispositivos',true],
  ['sono','Sono',Moon,'#/dispositivos',true],
  ['coracao','Frequência cardíaca',HeartPulse,'#/dispositivos',true],
@@ -23,7 +22,7 @@ const options=[
  ['comunidade','Comunidade',UsersRound,'#/comunidade',false]
 ] as const;
 const increments=[25,50,100,250,500];
-type Daily={water:number;nutrition?:{kcal:number;protein:number;carbs:number;fat:number}};
+type Daily={water:number;weight?:number;nutrition?:{kcal:number;protein:number;carbs:number;fat:number}};
 type Data={amount:number;cards:string[];days:Record<string,Daily>};
 const blank:Data={amount:250,cards:[],days:{}};
 export function dashboardKey(profile:Profile|null){return 'lc-dashboard-v1:'+ (profile?profile.email.trim().toLowerCase():'guest')}
@@ -50,6 +49,18 @@ function DashboardBody({profile}:{profile:Profile|null}){
  function move(id:string,delta:number){setData(old=>{const cards=[...old.cards],i=cards.indexOf(id),j=i+delta;if(i<0||j<0||j>=cards.length)return old;[cards[i],cards[j]]=[cards[j],cards[i]];return {...old,cards}})}
  // Native Health Connect is not available yet. Never display fabricated device metrics.
  const visible=data.cards.filter(id=>options.some(o=>o[0]===id&&!o[4]));
+ const history=new Map<string,number>();
+ const initialDate=profile&&Number.isFinite(Date.parse(profile.acceptedAt))?dateKey(new Date(profile.acceptedAt)):null;
+ if(profile&&initialDate&&initialDate<=day)history.set(initialDate,profile.weight);
+ for(const [k,v] of Object.entries(data.days)){if(k<=day&&typeof v.weight==='number'&&Number.isFinite(v.weight)&&v.weight>=25&&v.weight<=400)history.set(k,v.weight)}
+ const weights=[...history.entries()].sort(([a],[b])=>a.localeCompare(b));
+ const currentWeight=weights.length?weights[weights.length-1][1]:undefined;
+ const target=profile?.target;
+ const values=[...weights.map(([,v])=>v),...(target?[target]:[])];
+ const lo=values.length?Math.min(...values)-1:0,hi=values.length?Math.max(...values)+1:1;
+ const y=(v:number)=>12+(hi-v)/(hi-lo)*82;
+ const x=(k:string)=>{const first=Date.parse(weights[0][0]),last=Date.parse(weights[weights.length-1][0]);return first===last?160:12+(Date.parse(k)-first)/(last-first)*296};
+ const points=weights.map(([k,v])=>x(k)+','+y(v)).join(' ');
  return <div className="dash">
  <a href="#/cadastro">{profile?'Olá, '+profile.name+' · editar perfil':'Configure sua rotina ›'}</a>
  <h1>Vamos evoluir! ⚡</h1><p>Sua saúde. Sua evolução. Sua conquista.</p>
@@ -60,6 +71,19 @@ function DashboardBody({profile}:{profile:Profile|null}){
  <div className="metrics">{([{n:'Proteínas',v:nutrition?.protein},{n:'Carboidratos',v:nutrition?.carbs},{n:'Gorduras',v:nutrition?.fat}]).map(x=><div key={x.n}><small>{x.n}</small><b>{x.v===undefined?'—':fmt(x.v)+' g'}</b></div>)}</div>
  {!profile&&<p><a href="#/cadastro">Configure suas metas nutricionais ›</a></p>}
  <details key={day}><summary>Resumo nutricional manual</summary><p>Temporário até a integração com o diário alimentar.</p><form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const values=['kcal','protein','carbs','fat'].map(k=>Number(f.get(k)));if(values.some(v=>!Number.isFinite(v)||v<0))return;const [kcal,protein,carbs,fat]=values;updateDay(d=>({...d,nutrition:{kcal,protein,carbs,fat}}))}}>{([['kcal','Calorias (kcal)'],['protein','Proteínas (g)'],['carbs','Carboidratos (g)'],['fat','Gorduras (g)']] as const).map(([k,n])=><label className="on-field" key={k}>{n}<input name={k} type="number" min="0" step="any" required defaultValue={nutrition?.[k]??''} disabled={future}/></label>)}<button className="action" disabled={future}>Salvar resumo</button></form></details>
+ </Card>
+ <Card><div style={{display:'flex',alignItems:'center',gap:8}}><Scale size={21} color="var(--accent-text)"/><strong>Evolução corporal</strong><a style={{marginLeft:'auto',fontSize:12,color:'var(--accent-text)'}} href="#/evolucao">Ver evolução ›</a></div>
+ <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,margin:'14px 0'}}>{([{label:'Peso inicial',value:profile?.weight},{label:'Peso atual',value:currentWeight},{label:'Meta',value:target}]).map(m=><div key={m.label}><small>{m.label}</small><strong style={{display:'block',fontSize:'clamp(17px,4vw,24px)',color:m.label==='Meta'?'var(--accent-text)':undefined}}>{m.value===undefined?'—':fmt(m.value)+' kg'}</strong></div>)}</div>
+ {currentWeight!==undefined&&target!==undefined&&<small>{Math.abs(currentWeight-target)<0.05?'Meta atingida':fmt(Math.abs(currentWeight-target))+' kg de diferença até a meta'}</small>}
+ {weights.length>0?<svg viewBox="0 0 320 120" width="100%" role="img" aria-label="Gráfico de registros de peso até a data selecionada" style={{display:'block',marginTop:10}}>
+ {target!==undefined&&<><line x1="12" x2="308" y1={y(target)} y2={y(target)} stroke="var(--muted)" strokeDasharray="5 4"/><text x="308" y={Math.max(9,y(target)-5)} fontSize="9" textAnchor="end" fill="var(--muted)">Meta</text></>}
+ {weights.length>1&&<polyline points={points} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round"/>}
+ {weights.map(([k,v])=><circle key={k} cx={x(k)} cy={y(v)} r="3.5" fill="var(--accent)"><title>{k}: {fmt(v)} kg</title></circle>)}
+ <text x="12" y="116" fill="var(--muted)" fontSize="10">{weights[0][0].slice(8,10)}/{weights[0][0].slice(5,7)}</text><text x="308" y="116" fill="var(--muted)" fontSize="10" textAnchor="end">{weights[weights.length-1][0].slice(8,10)}/{weights[weights.length-1][0].slice(5,7)}</text>
+ </svg>:<p>Seu gráfico aparecerá após registrar o peso.</p>}
+ {weights.length===1&&<small>Registre novas medições para acompanhar a evolução.</small>}
+ <details key={'weight-'+day}><summary>{daily.weight!==undefined?'Editar peso deste dia':'+ Registrar peso'}</summary><form onSubmit={e=>{e.preventDefault();const v=Number(new FormData(e.currentTarget).get('weight'));if(Number.isFinite(v)&&v>=25&&v<=400)updateDay(d=>({...d,weight:v}))}}><label className="on-field">Peso (kg)<input name="weight" type="number" min="25" max="400" step="0.1" required defaultValue={daily.weight??currentWeight??''} disabled={future}/></label><button className="action" disabled={future}>Salvar peso</button></form></details>
+ {!profile&&<p><a href="#/cadastro">Configure seu peso inicial e sua meta ›</a></p>}
  </Card>
  <div className="dash-heading"><h2>Meu acompanhamento</h2><button aria-pressed={edit} onClick={()=>setEdit(v=>!v)}><Pencil size={16}/>{edit?'Concluir':'Editar'}</button><button className="dash-add" aria-label="Adicionar indicadores" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Plus size={20}/></button></div>
  {open&&<Card><h2>Adicionar indicadores</h2><div className="dash-options">{options.map(([id,name,Icon,href,device])=><label key={id}><Icon size={20}/><span>{name}{device&&<small>Disponível após integração com dispositivo compatível. <a href={href}>Ver dispositivos ›</a></small>}</span><input type="checkbox" checked={data.cards.includes(id)} onChange={()=>toggle(id)}/></label>)}</div><button className="action" onClick={()=>setOpen(false)}>Concluir</button></Card>}
